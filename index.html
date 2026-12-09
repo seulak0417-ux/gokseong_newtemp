@@ -1,0 +1,1335 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>전남 곡성 기온 변화 및 저온요구도·적산온도 대시보드</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --bg: #f4f7fb;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #0284c7;
+      --max-color: #ef4444;
+      --min-color: #2563eb;
+      --chill-color: #0d9488;
+      --cu-color: #7c3aed;
+      --gdd-color: #d97706;
+    }
+    * { box-sizing: border-box; font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      padding: 24px 16px 48px;
+    }
+    .container {
+      max-width: 1180px;
+      margin: 0 auto;
+    }
+    header {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px 24px;
+      margin-bottom: 18px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    header h1 {
+      margin: 0 0 6px;
+      font-size: 1.4rem;
+    }
+    header p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .status-pill {
+      font-size: 0.85rem;
+      font-weight: 600;
+      padding: 7px 14px;
+      border-radius: 999px;
+      background: #e0f2fe;
+      color: #0369a1;
+    }
+    .status-pill.loading {
+      background: #fef9c3;
+      color: #854d0e;
+    }
+    .status-pill.fallback {
+      background: #fee2e2;
+      color: #991b1b;
+    }
+    .btn {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      padding: 7px 12px;
+      border-radius: 10px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn:hover {
+      background: #f8fafc;
+    }
+    .controls-card, .chart-card, .table-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px 24px;
+      margin-bottom: 18px;
+    }
+    .controls-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      align-items: flex-end;
+    }
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 140px;
+    }
+    .field label {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--muted);
+    }
+    select, input[type="date"] {
+      padding: 9px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      font-size: 0.94rem;
+      background: #fff;
+      color: var(--text);
+      height: 40px;
+    }
+    .search-btn {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      padding: 0 18px;
+      height: 40px;
+      border-radius: 10px;
+      font-size: 0.94rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .search-btn:hover {
+      background: #0369a1;
+    }
+    .preset-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .preset-label {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--muted);
+    }
+    .preset-btn {
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      color: #334155;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .preset-btn:hover {
+      background: #e0f2fe;
+      border-color: #7dd3fc;
+      color: #0369a1;
+    }
+    .date-error {
+      margin-top: 10px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      background: #fee2e2;
+      color: #991b1b;
+      font-size: 0.84rem;
+      font-weight: 600;
+      display: none;
+    }
+    .mode-tabs {
+      display: inline-flex;
+      background: #f1f5f9;
+      padding: 4px;
+      border-radius: 10px;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+    .mode-tabs button {
+      border: none;
+      background: transparent;
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+      color: var(--muted);
+    }
+    .mode-tabs button.active {
+      background: #fff;
+      color: var(--primary);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+    }
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+    .stat-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px 18px;
+    }
+    .stat-label {
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+      font-weight: 600;
+    }
+    .stat-value {
+      font-size: 1.32rem;
+      font-weight: 800;
+    }
+    .stat-value.max { color: var(--max-color); }
+    .stat-value.min { color: var(--min-color); }
+    .stat-value.chill { color: var(--chill-color); }
+    .stat-value.cu { color: var(--cu-color); }
+    .stat-value.gdd { color: var(--gdd-color); }
+    .stat-sub {
+      font-size: 0.79rem;
+      color: var(--muted);
+      margin-top: 4px;
+      line-height: 1.35;
+    }
+    .chart-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .chart-header h2 {
+      margin: 0;
+      font-size: 1.08rem;
+    }
+    .chart-wrap {
+      position: relative;
+      height: 410px;
+      width: 100%;
+    }
+    .table-wrap {
+      overflow-x: auto;
+      max-height: 420px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+    th, td {
+      padding: 10px 10px;
+      border-bottom: 1px solid var(--border);
+      text-align: center;
+      white-space: nowrap;
+    }
+    th {
+      background: #f8fafc;
+      position: sticky;
+      top: 0;
+      font-weight: 700;
+      z-index: 1;
+    }
+    .badge {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+    .badge-chill { background: #ccfbf1; color: #0f766e; }
+    .badge-gdd { background: #fef3c7; color: #b45309; }
+    .badge-cu-pos1 { background: #ede9fe; color: #6d28d9; }
+    .badge-cu-pos05 { background: #e0f2fe; color: #0369a1; }
+    .badge-cu-zero { background: #f1f5f9; color: #64748b; }
+    .badge-cu-neg05 { background: #ffedd5; color: #c2410c; }
+    .badge-cu-neg1 { background: #fee2e2; color: #b91c1c; }
+
+    .hint-box {
+      margin-top: 14px;
+      padding: 12px 14px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      font-size: 0.82rem;
+      color: var(--text);
+      line-height: 1.6;
+    }
+    .weight-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 6px;
+    }
+    .weight-pill {
+      font-size: 0.76rem;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: #fff;
+      border: 1px solid #cbd5e1;
+      color: #334155;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>🌡️ 전남 곡성 기온 변화 · 적산온도 · 저온요구도</h1>
+        <p>적산온도(기준 7.0℃), 단순 저온시간(0.0~7.2℃), 가중치 저온단위(CU) 통합 분석</p>
+      </div>
+      <div class="header-actions">
+        <div id="statusPill" class="status-pill loading">온라인 데이터 확인 중...</div>
+        <button type="button" class="btn" id="useFallbackBtn">내장 데이터 보기</button>
+      </div>
+    </header>
+
+    <section class="controls-card">
+      <div class="controls-grid">
+        <div class="field">
+          <label for="startDateInput">시작 일자</label>
+          <input type="date" id="startDateInput" />
+        </div>
+
+        <div class="field">
+          <label for="endDateInput">종료 일자</label>
+          <input type="date" id="endDateInput" />
+        </div>
+
+        <div class="field" style="min-width: auto;">
+          <label>&nbsp;</label>
+          <button type="button" id="searchBtn" class="search-btn">🔍 조회하기</button>
+        </div>
+
+        <div class="field">
+          <label>집계 / 보기 단위</label>
+          <div class="mode-tabs">
+            <button type="button" id="dailyTab" class="active">일별 추이</button>
+            <button type="button" id="monthlyTab">월별 요약</button>
+            <button type="button" id="hourlyTab">시간대별 상세</button>
+          </div>
+        </div>
+
+        <div class="field" id="hourlyDateField" style="display: none;">
+          <label for="hourlyDateSelect">상세 조회 일자 (기간 내)</label>
+          <select id="hourlyDateSelect"></select>
+        </div>
+      </div>
+
+      <div class="preset-row">
+        <span class="preset-label">빠른 기간 선택:</span>
+        <button type="button" class="preset-btn" data-preset="30d">최근 30일</button>
+        <button type="button" class="preset-btn" data-preset="90d">최근 90일</button>
+        <button type="button" class="preset-btn" data-preset="winter">겨울 휴면기 (11/1 ~ 3/31)</button>
+        <button type="button" class="preset-btn" data-preset="thisYear">올해 전체</button>
+      </div>
+
+      <div id="dateErrorMsg" class="date-error"></div>
+
+      <div class="hint-box">
+        <div>• <b>적산온도 (기준 7.0℃):</b> 일별 <code>max(0, (일최고기온 + 일최저기온) ÷ 2 - 7.0)</code> 값을 누적 합산(단위: <code>℃·일</code>)합니다.</div>
+        <div>• <b>단순 저온요구도 (0.0 ~ 7.2℃):</b> 시간별 기온이 <b>0.0℃ 이상 ~ 7.2℃ 이하</b>인 시간을 단순 합산(단위: <code>시간(h)</code>)합니다.</div>
+        <div>• <b>가중치 저온단위 (CU):</b> 시간별 기온 구간에 따라 아래 가중치를 곱해 누적 합산(단위: <code>CU</code>)합니다. (일별 그래프의 점을 클릭하면 해당 날짜 시간대별 화면으로 이동)</div>
+        <div class="weight-pills">
+          <span class="weight-pill">1.5℃ 미만: <b>0</b></span>
+          <span class="weight-pill">1.5 ~ 2.4℃: <b>+0.5</b></span>
+          <span class="weight-pill" style="border-color:#7c3aed;background:#f5f3ff;color:#5b21b6;">2.5 ~ 9.1℃: <b>+1.0 (최적 효율)</b></span>
+          <span class="weight-pill">9.2 ~ 12.4℃: <b>+0.5</b></span>
+          <span class="weight-pill">12.5 ~ 15.9℃: <b>0 (중립)</b></span>
+          <span class="weight-pill">16.0 ~ 18.0℃: <b>-0.5 (역효과 시작)</b></span>
+          <span class="weight-pill" style="border-color:#ef4444;background:#fef2f2;color:#991b1b;">18.0℃ 초과: <b>-1.0</b></span>
+        </div>
+      </div>
+    </section>
+
+    <section class="summary-grid" id="summaryGrid"></section>
+
+    <section class="chart-card">
+      <div class="chart-header">
+        <h2 id="chartTitle"></h2>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="tempChart"></canvas>
+      </div>
+    </section>
+
+    <section class="table-card">
+      <h2 id="tableTitle" style="margin: 0 0 12px; font-size: 1.05rem;">상세 데이터 표</h2>
+      <div class="table-wrap">
+        <table>
+          <thead id="tableHead"></thead>
+          <tbody id="tempTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const GOKSEONG_LAT = 35.296;
+    const GOKSEONG_LON = 127.294;
+    const GDD_BASE_TEMP = 7.0;      // 적산온도 기준온도 (7.0℃)
+    const CHILL_MIN_TEMP = 0.0;     // 단순 저온요구도 하한 (0.0℃)
+    const CHILL_MAX_TEMP = 7.2;     // 단순 저온요구도 상한 (7.2℃)
+
+    // 시간별 레코드: { date: 'YYYY-MM-DD', year, month, day, hour, temp }
+    let hourlyRecords = [];
+    let viewMode = 'daily'; // 'daily' | 'monthly' | 'hourly'
+    let activeStartDate = '';
+    let activeEndDate = '';
+    let tempChart = null;
+
+    const statusPill = document.getElementById('statusPill');
+    const useFallbackBtn = document.getElementById('useFallbackBtn');
+    const startDateInput = document.getElementById('startDateInput');
+    const endDateInput = document.getElementById('endDateInput');
+    const searchBtn = document.getElementById('searchBtn');
+    const dateErrorMsg = document.getElementById('dateErrorMsg');
+    const hourlyDateField = document.getElementById('hourlyDateField');
+    const hourlyDateSelect = document.getElementById('hourlyDateSelect');
+    const dailyTab = document.getElementById('dailyTab');
+    const monthlyTab = document.getElementById('monthlyTab');
+    const hourlyTab = document.getElementById('hourlyTab');
+    const summaryGrid = document.getElementById('summaryGrid');
+    const chartTitle = document.getElementById('chartTitle');
+    const tableTitle = document.getElementById('tableTitle');
+    const tableHead = document.getElementById('tableHead');
+    const tempTableBody = document.getElementById('tempTableBody');
+
+    function formatDateYMD(dateObj) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const d = String(dateObj.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function parseYMD(ymdStr) {
+      const [y, m, d] = ymdStr.split('-').map(Number);
+      return new Date(y, m - 1, d);
+    }
+
+    function addDaysYMD(ymdStr, deltaDays) {
+      const dt = parseYMD(ymdStr);
+      dt.setDate(dt.getDate() + deltaDays);
+      return formatDateYMD(dt);
+    }
+
+    // 1) 단순 저온요구도 판정 (0.0℃ ~ 7.2℃)
+    function isSimpleChillTemp(temp) {
+      return temp >= CHILL_MIN_TEMP && temp <= CHILL_MAX_TEMP;
+    }
+
+    // 2) 구간별 가중치 저온단위 (Utah 모델 기반) 계산
+    function getChillWeight(temp) {
+      if (temp < 1.5) return 0;
+      if (temp <= 2.4) return 0.5;
+      if (temp <= 9.1) return 1.0;
+      if (temp <= 12.4) return 0.5;
+      if (temp <= 15.9) return 0;
+      if (temp <= 18.0) return -0.5;
+      return -1.0;
+    }
+
+    function getChillWeightLabel(temp) {
+      if (temp < 1.5) return '1.5℃ 미만 (0)';
+      if (temp <= 2.4) return '1.5~2.4℃ (+0.5)';
+      if (temp <= 9.1) return '2.5~9.1℃ 최적 (+1.0)';
+      if (temp <= 12.4) return '9.2~12.4℃ (+0.5)';
+      if (temp <= 15.9) return '12.5~15.9℃ 중립 (0)';
+      if (temp <= 18.0) return '16.0~18.0℃ 역효과 (-0.5)';
+      return '18.0℃ 초과 역효과 (-1.0)';
+    }
+
+    // 3) 일별 적산온도(GDD, 기준 7.0℃) 계산: max(0, (최고기온 + 최저기온)/2 - 7.0)
+    function calcDailyGdd(tMax, tMin) {
+      const meanTemp = (tMax + tMin) / 2;
+      return Math.max(0, Number((meanTemp - GDD_BASE_TEMP).toFixed(2)));
+    }
+
+    function formatSignedCu(val) {
+      const rounded = Number(val.toFixed(1));
+      if (Object.is(rounded, -0)) return '0.0';
+      return rounded > 0 ? `+${rounded.toFixed(1)}` : rounded.toFixed(1);
+    }
+
+    function formatCu(val) {
+      const rounded = Number(val.toFixed(1));
+      return Object.is(rounded, -0) ? '0.0' : rounded.toFixed(1);
+    }
+
+    function generateFallbackHourlyData() {
+      const now = new Date();
+      const currentYear = now.getFullYear();
+      const years = [];
+      for (let y = 2022; y <= currentYear; y++) years.push(y);
+
+      const monthlyMaxBase = [7.2, 10.1, 15.6, 21.8, 26.5, 29.8, 32.6, 33.1, 28.4, 22.5, 15.8, 9.1];
+      const monthlyMinBase = [-3.8, -2.1, 2.4, 7.6, 13.2, 18.5, 22.8, 23.1, 17.6, 10.4, 3.8, -2.5];
+      const records = [];
+
+      years.forEach((year, yIdx) => {
+        const yearOffset = (yIdx - 2) * 0.25;
+        for (let month = 1; month <= 12; month++) {
+          const daysInMonth = new Date(year, month, 0).getDate();
+          const baseMax = monthlyMaxBase[month - 1] + yearOffset;
+          const baseMin = monthlyMinBase[month - 1] + yearOffset * 0.8;
+
+          for (let day = 1; day <= daysInMonth; day++) {
+            const dayDate = new Date(year, month - 1, day);
+            if (dayDate > now) break;
+
+            const wave = Math.sin((day / daysInMonth) * Math.PI * 2 + yIdx);
+            const tMax = Number((baseMax + wave * 1.6 + Math.cos(day * 1.7 + month) * 1.8).toFixed(1));
+            let tMin = Number((baseMin + wave * 1.4 + Math.sin(day * 1.3 + month) * 1.6).toFixed(1));
+            if (tMin >= tMax - 3.0) tMin = Number((tMax - 3.5).toFixed(1));
+
+            const avg = (tMax + tMin) / 2;
+            const amp = (tMax - tMin) / 2;
+            const ymd = formatDateYMD(dayDate);
+
+            for (let hour = 0; hour < 24; hour++) {
+              const hrDate = new Date(year, month - 1, day, hour);
+              if (hrDate > now) break;
+
+              const diurnal = Math.sin(((hour - 8) / 24) * Math.PI * 2);
+              const noise = Math.sin(day * 3 + hour * 0.7 + month) * 0.6;
+              const temp = Number((avg + amp * diurnal + noise).toFixed(1));
+
+              records.push({
+                date: ymd,
+                year,
+                month,
+                day,
+                hour,
+                temp
+              });
+            }
+          }
+        }
+      });
+      return records;
+    }
+
+    async function fetchOnlineGokseongHourlyData() {
+      const today = new Date();
+      const startDate = '2022-01-01';
+      const endDate = formatDateYMD(today);
+
+      const url =
+        `https://archive-api.open-meteo.com/v1/archive` +
+        `?latitude=${GOKSEONG_LAT}&longitude=${GOKSEONG_LON}` +
+        `&start_date=${startDate}&end_date=${endDate}` +
+        `&hourly=temperature_2m&timezone=Asia%2FSeoul`;
+
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 4500);
+
+      try {
+        const res = await fetch(url, { signal: controller.signal });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const json = await res.json();
+        const times = json?.hourly?.time || [];
+        const temps = json?.hourly?.temperature_2m || [];
+
+        const parsed = [];
+        for (let i = 0; i < times.length; i++) {
+          const val = temps[i];
+          if (val === null || val === undefined || Number.isNaN(Number(val))) continue;
+          const [ymd, hm] = times[i].split('T');
+          const [yStr, mStr, dStr] = ymd.split('-');
+          const hour = Number((hm || '00:00').split(':')[0]);
+
+          parsed.push({
+            date: ymd,
+            year: Number(yStr),
+            month: Number(mStr),
+            day: Number(dStr),
+            hour,
+            temp: Number(Number(val).toFixed(1))
+          });
+        }
+        if (!parsed.length) throw new Error('빈 시간별 데이터');
+        return parsed;
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    function getAvailableDateBounds() {
+      if (!hourlyRecords.length) {
+        const todayStr = formatDateYMD(new Date());
+        return { minDate: '2022-01-01', maxDate: todayStr };
+      }
+      let minDate = hourlyRecords[0].date;
+      let maxDate = hourlyRecords[0].date;
+      for (let i = 1; i < hourlyRecords.length; i++) {
+        const d = hourlyRecords[i].date;
+        if (d < minDate) minDate = d;
+        if (d > maxDate) maxDate = d;
+      }
+      return { minDate, maxDate };
+    }
+
+    function initDateControls(preserveCurrentRange = false) {
+      const { minDate, maxDate } = getAvailableDateBounds();
+      startDateInput.min = minDate;
+      startDateInput.max = maxDate;
+      endDateInput.min = minDate;
+      endDateInput.max = maxDate;
+
+      if (preserveCurrentRange && activeStartDate && activeEndDate) {
+        const clampedStart = activeStartDate < minDate ? minDate : (activeStartDate > maxDate ? maxDate : activeStartDate);
+        const clampedEnd = activeEndDate > maxDate ? maxDate : (activeEndDate < minDate ? minDate : activeEndDate);
+        activeStartDate = clampedStart <= clampedEnd ? clampedStart : minDate;
+        activeEndDate = clampedEnd;
+      } else {
+        // 기본 검색 범위: 최근 30일
+        const candidateStart = addDaysYMD(maxDate, -29);
+        activeStartDate = candidateStart < minDate ? minDate : candidateStart;
+        activeEndDate = maxDate;
+      }
+
+      startDateInput.value = activeStartDate;
+      endDateInput.value = activeEndDate;
+      syncHourlyDateSelector();
+    }
+
+    function syncHourlyDateSelector(preferredDate = null) {
+      const datesInRange = [...new Set(
+        hourlyRecords
+          .filter(r => r.date >= activeStartDate && r.date <= activeEndDate)
+          .map(r => r.date)
+      )].sort();
+
+      const prevSelected = preferredDate || hourlyDateSelect.value;
+      hourlyDateSelect.innerHTML = datesInRange
+        .map(d => `<option value="${d}">${d}</option>`)
+        .join('');
+
+      if (datesInRange.includes(prevSelected)) {
+        hourlyDateSelect.value = prevSelected;
+      } else if (datesInRange.length) {
+        hourlyDateSelect.value = datesInRange[datesInRange.length - 1];
+      }
+    }
+
+    function applyDateSearch() {
+      const startVal = startDateInput.value;
+      const endVal = endDateInput.value;
+      const { minDate, maxDate } = getAvailableDateBounds();
+
+      if (!startVal || !endVal) {
+        dateErrorMsg.textContent = '시작 일자와 종료 일자를 모두 선택해주세요.';
+        dateErrorMsg.style.display = 'block';
+        return;
+      }
+      if (startVal > endVal) {
+        dateErrorMsg.textContent = '시작 일자는 종료 일자보다 늦을 수 없습니다.';
+        dateErrorMsg.style.display = 'block';
+        return;
+      }
+      if (endVal < minDate || startVal > maxDate) {
+        dateErrorMsg.textContent = `조회 가능한 데이터 범위(${minDate} ~ ${maxDate}) 내의 날짜를 선택해주세요.`;
+        dateErrorMsg.style.display = 'block';
+        return;
+      }
+
+      dateErrorMsg.style.display = 'none';
+      activeStartDate = startVal < minDate ? minDate : startVal;
+      activeEndDate = endVal > maxDate ? maxDate : endVal;
+      startDateInput.value = activeStartDate;
+      endDateInput.value = activeEndDate;
+
+      syncHourlyDateSelector();
+      updateView();
+    }
+
+    function applyPreset(presetType) {
+      const { minDate, maxDate } = getAvailableDateBounds();
+      const maxYear = Number(maxDate.slice(0, 4));
+      let sDate = minDate;
+      let eDate = maxDate;
+
+      if (presetType === '30d') {
+        sDate = addDaysYMD(maxDate, -29);
+        eDate = maxDate;
+      } else if (presetType === '90d') {
+        sDate = addDaysYMD(maxDate, -89);
+        eDate = maxDate;
+      } else if (presetType === 'thisYear') {
+        sDate = `${maxYear}-01-01`;
+        eDate = maxDate;
+      } else if (presetType === 'winter') {
+        // 현재 날짜가 4월 이후면 직전 겨울(전년도 11/1 ~ 올해 3/31), 1~3월이면 (전년도 11/1 ~ 현재)
+        const monthNum = Number(maxDate.slice(5, 7));
+        const winterStartYear = maxYear - 1;
+        sDate = `${winterStartYear}-11-01`;
+        const winterEndCandidate = `${maxYear}-03-31`;
+        eDate = monthNum <= 3 ? maxDate : winterEndCandidate;
+      }
+
+      if (sDate < minDate) sDate = minDate;
+      if (eDate > maxDate) eDate = maxDate;
+      if (sDate > eDate) sDate = minDate;
+
+      startDateInput.value = sDate;
+      endDateInput.value = eDate;
+      applyDateSearch();
+    }
+
+    // 선택된 시작일~종료일 사이의 일별 집계 (누적 적산온도 및 누적 CU 포함)
+    function getDailySummaryByRange(startDate, endDate) {
+      const rows = hourlyRecords.filter(r => r.date >= startDate && r.date <= endDate);
+      const dateMap = new Map();
+
+      rows.forEach(r => {
+        if (!dateMap.has(r.date)) dateMap.set(r.date, []);
+        dateMap.get(r.date).push(r);
+      });
+
+      const dates = [...dateMap.keys()].sort();
+      let cumGdd = 0;
+      let cumChillHours = 0;
+      let cumChillUnits = 0;
+
+      return dates.map(dateStr => {
+        const dRows = dateMap.get(dateStr);
+        const temps = dRows.map(r => r.temp);
+        const maxTemp = Math.max(...temps);
+        const minTemp = Math.min(...temps);
+        const chillHours = dRows.filter(r => isSimpleChillTemp(r.temp)).length;
+        const chillUnits = Number(dRows.reduce((acc, r) => acc + getChillWeight(r.temp), 0).toFixed(1));
+        const gdd = calcDailyGdd(maxTemp, minTemp);
+
+        cumGdd = Number((cumGdd + gdd).toFixed(1));
+        cumChillHours += chillHours;
+        cumChillUnits = Number((cumChillUnits + chillUnits).toFixed(1));
+
+        return {
+          date: dateStr,
+          label: dateStr,
+          shortLabel: dateStr.slice(5), // MM-DD
+          tMax: Number(maxTemp.toFixed(1)),
+          tMin: Number(minTemp.toFixed(1)),
+          gdd: Number(gdd.toFixed(1)),
+          cumGdd,
+          chillHours,
+          cumChillHours,
+          chillUnits,
+          cumChillUnits
+        };
+      });
+    }
+
+    // 선택된 시작일~종료일 사이의 연-월별 요약 집계
+    function getMonthlySummaryByRange(startDate, endDate) {
+      const dailyList = getDailySummaryByRange(startDate, endDate);
+      const ymMap = new Map();
+
+      dailyList.forEach(d => {
+        const ym = d.date.slice(0, 7); // YYYY-MM
+        if (!ymMap.has(ym)) ymMap.set(ym, []);
+        ymMap.get(ym).push(d);
+      });
+
+      const ymKeys = [...ymMap.keys()].sort();
+      return ymKeys.map(ym => {
+        const list = ymMap.get(ym);
+        const [yStr, mStr] = ym.split('-');
+        const maxTemp = Math.max(...list.map(d => d.tMax));
+        const minTemp = Math.min(...list.map(d => d.tMin));
+        const totalGdd = Number(list.reduce((acc, d) => acc + d.gdd, 0).toFixed(1));
+        const totalChillHours = list.reduce((acc, d) => acc + d.chillHours, 0);
+        const totalChillUnits = Number(list.reduce((acc, d) => acc + d.chillUnits, 0).toFixed(1));
+
+        return {
+          ym,
+          label: `${yStr}년 ${Number(mStr)}월 (${list.length}일)`,
+          shortLabel: ym,
+          daysCount: list.length,
+          tMax: Number(maxTemp.toFixed(1)),
+          tMin: Number(minTemp.toFixed(1)),
+          gdd: totalGdd,
+          chillHours: totalChillHours,
+          chillUnits: totalChillUnits
+        };
+      });
+    }
+
+    function getHourlySummaryByDate(targetDate) {
+      return hourlyRecords
+        .filter(r => r.date === targetDate)
+        .sort((a, b) => a.hour - b.hour)
+        .map(r => ({
+          hour: r.hour,
+          label: `${String(r.hour).padStart(2, '0')}:00`,
+          temp: r.temp,
+          isChill: isSimpleChillTemp(r.temp),
+          weight: getChillWeight(r.temp),
+          weightLabel: getChillWeightLabel(r.temp)
+        }));
+    }
+
+    function renderSummaryForRange(items, rangeLabel, totalDaysCount) {
+      if (!items.length) {
+        summaryGrid.innerHTML = '<div class="stat-box"><div class="stat-label">선택한 기간에 데이터가 없습니다</div></div>';
+        return;
+      }
+      let peakMaxItem = items[0];
+      let peakMinItem = items[0];
+      let totalGdd = 0;
+      let totalChillHours = 0;
+      let totalChillUnits = 0;
+
+      items.forEach(item => {
+        if (item.tMax > peakMaxItem.tMax) peakMaxItem = item;
+        if (item.tMin < peakMinItem.tMin) peakMinItem = item;
+        totalGdd += item.gdd;
+        totalChillHours += item.chillHours;
+        totalChillUnits += item.chillUnits;
+      });
+
+      summaryGrid.innerHTML = `
+        <div class="stat-box">
+          <div class="stat-label">기간 적산온도 (기준 7.0℃)</div>
+          <div class="stat-value gdd">${totalGdd.toFixed(1)} ℃·일</div>
+          <div class="stat-sub">${rangeLabel} (${totalDaysCount}일간 누적)</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">기간 저온요구도 (0.0~7.2℃)</div>
+          <div class="stat-value chill">${totalChillHours} 시간</div>
+          <div class="stat-sub">0.0~7.2℃ 구간 단순 누적 합계</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">기간 가중치 저온단위 (CU)</div>
+          <div class="stat-value cu">${formatCu(totalChillUnits)} CU</div>
+          <div class="stat-sub">구간별 가중치(-1.0 ~ +1.0) 누적 합산</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">기간 최고 / 최저기온</div>
+          <div class="stat-value"><span style="color:var(--max-color);">${peakMaxItem.tMax.toFixed(1)}℃</span> / <span style="color:var(--min-color);">${peakMinItem.tMin.toFixed(1)}℃</span></div>
+          <div class="stat-sub">최고: ${peakMaxItem.shortLabel} · 최저: ${peakMinItem.shortLabel}</div>
+        </div>
+      `;
+    }
+
+    function renderSummaryForHourly(hourlyItems, dateLabel) {
+      if (!hourlyItems.length) {
+        summaryGrid.innerHTML = '<div class="stat-box"><div class="stat-label">데이터 없음</div></div>';
+        return;
+      }
+      const temps = hourlyItems.map(h => h.temp);
+      const maxTemp = Math.max(...temps);
+      const minTemp = Math.min(...temps);
+      const dailyGdd = calcDailyGdd(maxTemp, minTemp);
+      const chillHours = hourlyItems.filter(h => h.isChill).length;
+      const chillUnits = hourlyItems.reduce((acc, h) => acc + h.weight, 0);
+
+      summaryGrid.innerHTML = `
+        <div class="stat-box">
+          <div class="stat-label">${dateLabel} 일일 적산온도 (기준 7.0℃)</div>
+          <div class="stat-value gdd">${dailyGdd.toFixed(1)} ℃·일</div>
+          <div class="stat-sub">일평균 ${((maxTemp + minTemp) / 2).toFixed(1)}℃ 기준 산출</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">${dateLabel} 저온요구도 (0.0~7.2℃)</div>
+          <div class="stat-value chill">${chillHours} 시간</div>
+          <div class="stat-sub">0.0~7.2℃ 해당 시간 합계</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">${dateLabel} 가중치 저온단위 (CU)</div>
+          <div class="stat-value cu">${formatCu(chillUnits)} CU</div>
+          <div class="stat-sub">24시간 구간별 가중치 누적 합계</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">${dateLabel} 최고 / 최저기온</div>
+          <div class="stat-value"><span style="color:var(--max-color);">${maxTemp.toFixed(1)}℃</span> / <span style="color:var(--min-color);">${minTemp.toFixed(1)}℃</span></div>
+          <div class="stat-sub">일교차 ${(maxTemp - minTemp).toFixed(1)}℃</div>
+        </div>
+      `;
+    }
+
+    function renderChart(configObj, titleText) {
+      chartTitle.textContent = titleText;
+      const canvas = document.getElementById('tempChart');
+      if (!canvas || typeof Chart === 'undefined') return;
+      const ctx = canvas.getContext('2d');
+      if (tempChart) {
+        tempChart.destroy();
+      }
+      tempChart = new Chart(ctx, configObj);
+    }
+
+    function renderDailyTable(dailyItems) {
+      tableHead.innerHTML = `
+        <tr>
+          <th>날짜</th>
+          <th>최고기온 (℃)</th>
+          <th>최저기온 (℃)</th>
+          <th>일 적산온도 (누적)</th>
+          <th>일 저온시간 0~7.2℃ (누적)</th>
+          <th>일 가중치 CU (누적)</th>
+        </tr>
+      `;
+      tempTableBody.innerHTML = dailyItems
+        .map(item => `
+          <tr>
+            <td><b>${item.date}</b></td>
+            <td style="color:#ef4444;font-weight:700;">${item.tMax.toFixed(1)}℃</td>
+            <td style="color:#2563eb;font-weight:700;">${item.tMin.toFixed(1)}℃</td>
+            <td>
+              <span class="badge badge-gdd">${item.gdd.toFixed(1)}</span>
+              <span style="color:#64748b;font-size:0.8rem;">(${item.cumGdd.toFixed(1)})</span>
+            </td>
+            <td>
+              <span class="badge badge-chill">${item.chillHours}h</span>
+              <span style="color:#64748b;font-size:0.8rem;">(${item.cumChillHours}h)</span>
+            </td>
+            <td>
+              <span class="badge ${item.chillUnits >= 0 ? 'badge-cu-pos1' : 'badge-cu-neg1'}">${formatCu(item.chillUnits)}</span>
+              <span style="color:#64748b;font-size:0.8rem;">(${formatCu(item.cumChillUnits)})</span>
+            </td>
+          </tr>
+        `)
+        .join('');
+    }
+
+    function renderMonthlyTable(monthlyItems) {
+      tableHead.innerHTML = `
+        <tr>
+          <th>연-월 (집계일수)</th>
+          <th>최고기온 (℃)</th>
+          <th>최저기온 (℃)</th>
+          <th>적산온도 (기준 7.0℃)</th>
+          <th>단순 저온시간 (0.0~7.2℃)</th>
+          <th>가중치 저온단위 (CU)</th>
+        </tr>
+      `;
+      tempTableBody.innerHTML = monthlyItems
+        .map(item => `
+          <tr>
+            <td><b>${item.label}</b></td>
+            <td style="color:#ef4444;font-weight:700;">${item.tMax.toFixed(1)}℃</td>
+            <td style="color:#2563eb;font-weight:700;">${item.tMin.toFixed(1)}℃</td>
+            <td><span class="badge badge-gdd">${item.gdd.toFixed(1)} ℃·일</span></td>
+            <td><span class="badge badge-chill">${item.chillHours}시간</span></td>
+            <td><span class="badge ${item.chillUnits >= 0 ? 'badge-cu-pos1' : 'badge-cu-neg1'}">${formatCu(item.chillUnits)} CU</span></td>
+          </tr>
+        `)
+        .join('');
+    }
+
+    function getWeightBadgeHtml(weight) {
+      if (weight === 1.0) return '<span class="badge badge-cu-pos1">+1.0 CU</span>';
+      if (weight === 0.5) return '<span class="badge badge-cu-pos05">+0.5 CU</span>';
+      if (weight === 0) return '<span class="badge badge-cu-zero">0 CU</span>';
+      if (weight === -0.5) return '<span class="badge badge-cu-neg05">-0.5 CU</span>';
+      return '<span class="badge badge-cu-neg1">-1.0 CU</span>';
+    }
+
+    function renderHourlyTable(hourlyItems) {
+      tableHead.innerHTML = `
+        <tr>
+          <th>시간대</th>
+          <th>기온 (℃)</th>
+          <th>단순 저온요구도 (0.0~7.2℃)</th>
+          <th>가중치 구간</th>
+          <th>가중치 저온단위 (CU)</th>
+        </tr>
+      `;
+      tempTableBody.innerHTML = hourlyItems
+        .map(item => `
+          <tr>
+            <td><b>${item.label}</b></td>
+            <td style="font-weight:700;color:${item.isChill ? '#0d9488' : '#1e293b'};">${item.temp.toFixed(1)}℃</td>
+            <td>${
+              item.isChill
+                ? '<span class="badge badge-chill">포함 (+1h)</span>'
+                : '<span class="badge badge-cu-zero">제외 (0h)</span>'
+            }</td>
+            <td style="color:#475569;font-size:0.83rem;">${item.weightLabel}</td>
+            <td>${getWeightBadgeHtml(item.weight)}</td>
+          </tr>
+        `)
+        .join('');
+    }
+
+    function updateView() {
+      const rangeLabel = `${activeStartDate} ~ ${activeEndDate}`;
+
+      if (viewMode === 'daily') {
+        hourlyDateField.style.display = 'none';
+
+        const dailyData = getDailySummaryByRange(activeStartDate, activeEndDate);
+        renderSummaryForRange(dailyData, rangeLabel, dailyData.length);
+        tableTitle.textContent = `[${rangeLabel}] 일별 기온 · 적산온도 · 저온요구도 상세 표 (괄호 안은 기간 누적값)`;
+        renderDailyTable(dailyData);
+
+        renderChart(
+          {
+            type: 'line',
+            data: {
+              labels: dailyData.map(d => d.shortLabel),
+              datasets: [
+                {
+                  label: '최고기온 (℃)',
+                  data: dailyData.map(d => d.tMax),
+                  borderColor: '#ef4444',
+                  backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                  yAxisID: 'yTemp',
+                  borderWidth: 2,
+                  pointRadius: dailyData.length > 60 ? 1.5 : 3,
+                  tension: 0.25
+                },
+                {
+                  label: '최저기온 (℃)',
+                  data: dailyData.map(d => d.tMin),
+                  borderColor: '#2563eb',
+                  backgroundColor: 'rgba(37, 99, 235, 0.1)',
+                  yAxisID: 'yTemp',
+                  borderWidth: 2,
+                  pointRadius: dailyData.length > 60 ? 1.5 : 3,
+                  tension: 0.25
+                },
+                {
+                  label: '일별 적산온도 (℃·일)',
+                  data: dailyData.map(d => d.gdd),
+                  borderColor: '#d97706',
+                  backgroundColor: 'rgba(217, 119, 6, 0.12)',
+                  yAxisID: 'yIndex',
+                  borderWidth: 2,
+                  pointRadius: dailyData.length > 60 ? 1.5 : 3,
+                  tension: 0.2
+                },
+                {
+                  label: '일별 단순 저온 0.0~7.2℃ (시간)',
+                  data: dailyData.map(d => d.chillHours),
+                  borderColor: '#0d9488',
+                  backgroundColor: 'rgba(13, 148, 136, 0.12)',
+                  borderDash: [5, 4],
+                  yAxisID: 'yIndex',
+                  borderWidth: 2,
+                  pointRadius: dailyData.length > 60 ? 1.5 : 3,
+                  tension: 0.2
+                },
+                {
+                  label: '일별 가중치 저온단위 (CU)',
+                  data: dailyData.map(d => d.chillUnits),
+                  borderColor: '#7c3aed',
+                  backgroundColor: 'rgba(124, 58, 237, 0.12)',
+                  borderDash: [2, 3],
+                  yAxisID: 'yIndex',
+                  borderWidth: 2,
+                  pointRadius: dailyData.length > 60 ? 1.5 : 3,
+                  tension: 0.2
+                }
+              ]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              interaction: { mode: 'index', intersect: false },
+              onClick: (_, elements) => {
+                if (elements.length > 0) {
+                  const idx = elements[0].index;
+                  if (dailyData[idx]) {
+                    syncHourlyDateSelector(dailyData[idx].date);
+                    setMode('hourly');
+                  }
+                }
+              },
+              scales: {
+                yTemp: {
+                  type: 'linear',
+                  position: 'left',
+                  title: { display: true, text: '기온 (℃)' },
+                  grid: { color: '#e2e8f0' }
+                },
+                yIndex: {
+                  type: 'linear',
+                  position: 'right',
+                  title: { display: true, text: '일별 적산온도 / 저온(시간·CU)' },
+                  grid: { drawOnChartArea: false }
+                }
+              }
+            }
+          },
+          `곡성 [${rangeLabel}] 일별 기온 · 적산온도 · 저온요구도 추이 (점 클릭 시 시간대별 상세)`
+        );
+      } else if (viewMode === 'monthly') {
+        hourlyDateField.style.display = 'none';
+
+        const dailyData = getDailySummaryByRange(activeStartDate, activeEndDate);
+        const monthlyData = getMonthlySummaryByRange(activeStartDate, activeEndDate);
+        renderSummaryForRange(monthlyData, rangeLabel, dailyData.length);
+        tableTitle.textContent = `[${rangeLabel}] 연-월별 기온 · 적산온도 · 저온요구도 요약 표`;
+        renderMonthlyTable(monthlyData);
+
+        renderChart(
+          {
+            type: 'line',
+            data: {
+              labels: monthlyData.map(d => d.shortLabel),
+              datasets: [
+                {
+                  label: '최고기온 (℃)',
+                  data: monthlyData.map(d => d.tMax),
+                  borderColor: '#ef4444',
+                  backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                  yAxisID: 'yTemp',
+                  borderWidth: 2.2,
+                  pointRadius: 4,
+                  tension: 0.25
+                },
+                {
+                  label: '최저기온 (℃)',
+                  data: monthlyData.map(d => d.tMin),
+                  borderColor: '#2563eb',
+                  backgroundColor: 'rgba(37, 99, 235, 0.1)',
+                  yAxisID: 'yTemp',
+                  borderWidth: 2.2,
+                  pointRadius: 4,
+                  tension: 0.25
+                },
+                {
+                  label: '월별 적산온도 기준7.0℃ (℃·일)',
+                  data: monthlyData.map(d => d.gdd),
+                  borderColor: '#d97706',
+                  backgroundColor: 'rgba(217, 119, 6, 0.12)',
+                  yAxisID: 'yIndex',
+                  borderWidth: 2.3,
+                  pointRadius: 4,
+                  tension: 0.2
+                },
+                {
+                  label: '월별 단순 저온 0.0~7.2℃ (시간)',
+                  data: monthlyData.map(d => d.chillHours),
+                  borderColor: '#0d9488',
+                  backgroundColor: 'rgba(13, 148, 136, 0.12)',
+                  borderDash: [5, 4],
+                  yAxisID: 'yIndex',
+                  borderWidth: 2.3,
+                  pointRadius: 4,
+                  tension: 0.2
+                },
+                {
+                  label: '월별 가중치 저온단위 (CU)',
+                  data: monthlyData.map(d => d.chillUnits),
+                  borderColor: '#7c3aed',
+                  backgroundColor: 'rgba(124, 58, 237, 0.12)',
+                  borderDash: [2, 3],
+                  yAxisID: 'yIndex',
+                  borderWidth: 2.3,
+                  pointRadius: 4,
+                  tension: 0.2
+                }
+              ]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              interaction: { mode: 'index', intersect: false },
+              scales: {
+                yTemp: {
+                  type: 'linear',
+                  position: 'left',
+                  title: { display: true, text: '기온 (℃)' },
+                  grid: { color: '#e2e8f0' }
+                },
+                yIndex: {
+                  type: 'linear',
+                  position: 'right',
+                  title: { display: true, text: '월별 적산온도(℃·일) / 저온(시간·CU)' },
+                  grid: { drawOnChartArea: false }
+                }
+              }
+            }
+          },
+          `곡성 [${rangeLabel}] 연-월별 기온 · 적산온도 · 저온요구도 요약`
+        );
+      } else {
+        hourlyDateField.style.display = 'flex';
+        const targetDate = hourlyDateSelect.value || activeEndDate;
+
+        const hourlyData = getHourlySummaryByDate(targetDate);
+        renderSummaryForHourly(hourlyData, targetDate);
+        tableTitle.textContent = `${targetDate} 시간대별(0~23시) 기온 · 저온요구도 · 가중치 표`;
+        renderHourlyTable(hourlyData);
+
+        renderChart(
+          {
+            type: 'line',
+            data: {
+              labels: hourlyData.map(h => h.label),
+              datasets: [
+                {
+                  label: '시간대별 기온 (℃)',
+                  data: hourlyData.map(h => h.temp),
+                  borderColor: '#0284c7',
+                  backgroundColor: 'rgba(2, 132, 199, 0.1)',
+                  yAxisID: 'yTemp',
+                  borderWidth: 2.5,
+                  pointRadius: 4,
+                  pointBackgroundColor: hourlyData.map(h => h.isChill ? '#0d9488' : '#0284c7'),
+                  tension: 0.25
+                },
+                {
+                  label: '시간별 가중치 저온단위 (CU)',
+                  data: hourlyData.map(h => h.weight),
+                  borderColor: '#7c3aed',
+                  backgroundColor: 'rgba(124, 58, 237, 0.14)',
+                  yAxisID: 'yCu',
+                  stepped: true,
+                  borderWidth: 2,
+                  pointRadius: 3
+                },
+                {
+                  label: '단순 저온 상한 (7.2℃)',
+                  data: hourlyData.map(() => CHILL_MAX_TEMP),
+                  borderColor: '#0d9488',
+                  borderDash: [5, 5],
+                  yAxisID: 'yTemp',
+                  borderWidth: 1.5,
+                  pointRadius: 0
+                },
+                {
+                  label: '적산온도 기준선 (7.0℃)',
+                  data: hourlyData.map(() => GDD_BASE_TEMP),
+                  borderColor: '#d97706',
+                  borderDash: [3, 4],
+                  yAxisID: 'yTemp',
+                  borderWidth: 1.5,
+                  pointRadius: 0
+                },
+                {
+                  label: '단순 저온 하한 (0.0℃)',
+                  data: hourlyData.map(() => CHILL_MIN_TEMP),
+                  borderColor: '#2563eb',
+                  borderDash: [5, 5],
+                  yAxisID: 'yTemp',
+                  borderWidth: 1.5,
+                  pointRadius: 0
+                }
+              ]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              interaction: { mode: 'index', intersect: false },
+              scales: {
+                yTemp: {
+                  type: 'linear',
+                  position: 'left',
+                  title: { display: true, text: '기온 (℃)' },
+                  grid: { color: '#e2e8f0' }
+                },
+                yCu: {
+                  type: 'linear',
+                  position: 'right',
+                  min: -1.2,
+                  max: 1.2,
+                  title: { display: true, text: '가중치 저온단위 (CU)' },
+                  grid: { drawOnChartArea: false }
+                }
+              }
+            }
+          },
+          `${targetDate} 곡성 시간대별 기온 및 가중치 저온단위 추이`
+        );
+      }
+    }
+
+    function setMode(nextMode) {
+      viewMode = nextMode;
+      dailyTab.classList.toggle('active', nextMode === 'daily');
+      monthlyTab.classList.toggle('active', nextMode === 'monthly');
+      hourlyTab.classList.toggle('active', nextMode === 'hourly');
+      updateView();
+    }
+
+    function applyFallback(reasonText, preserveRange = false) {
+      hourlyRecords = generateFallbackHourlyData();
+      statusPill.className = 'status-pill fallback';
+      statusPill.textContent = reasonText || '내장 데이터 표시 중';
+      initDateControls(preserveRange);
+      updateView();
+    }
+
+    useFallbackBtn.addEventListener('click', () => {
+      applyFallback('내장 데이터 표시 중', true);
+    });
+
+    searchBtn.addEventListener('click', applyDateSearch);
+    startDateInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') applyDateSearch();
+    });
+    endDateInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') applyDateSearch();
+    });
+
+    document.querySelectorAll('.preset-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        applyPreset(btn.dataset.preset);
+      });
+    });
+
+    dailyTab.addEventListener('click', () => setMode('daily'));
+    monthlyTab.addEventListener('click', () => setMode('monthly'));
+    hourlyTab.addEventListener('click', () => setMode('hourly'));
+
+    hourlyDateSelect.addEventListener('change', updateView);
+
+    applyFallback('온라인 데이터 확인 중...', false);
+
+    (async function bootstrap() {
+      try {
+        const onlineHourly = await fetchOnlineGokseongHourlyData();
+        hourlyRecords = onlineHourly;
+        statusPill.className = 'status-pill';
+        statusPill.textContent = '온라인 기상 데이터 연결됨 (곡성 · 시간별)';
+        initDateControls(true);
+        updateView();
+      } catch (err) {
+        statusPill.className = 'status-pill fallback';
+        statusPill.textContent = '외부 API 접속 불가 · 내장 데이터 표시 중';
+      }
+    })();
+  </script>
+</body>
+</html>
